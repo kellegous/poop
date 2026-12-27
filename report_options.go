@@ -39,6 +39,14 @@ func Panic() ReportOption {
 	}
 }
 
+// UsingTerminator sets the function called after the reporter succeeds.
+// If the function returns, HitFan returns to its caller.
+func UsingTerminator(terminator func(err error)) ReportOption {
+	return func(o *ReportOptions) {
+		o.terminater = terminator
+	}
+}
+
 func UsingReporter(reporter Reporter) ReportOption {
 	return func(o *ReportOptions) {
 		o.reporter = reporter

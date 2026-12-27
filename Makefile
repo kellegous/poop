@@ -21,7 +21,7 @@ validate: test lint fmt
 
 link:
 	mkdir -p bin
-	go build -o bin/example ./example
+	go build -o bin/example ./examples/hitfan
 
 clean:
 	rm -rf bin

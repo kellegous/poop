@@ -39,3 +39,7 @@ if err != nil {
 ```
 
 ![default reporter output](img/hit-fan-example.png)
+
+Run `go run ./examples/hitfan` to see how the default reporter displays
+four kinds of error chains. The example passes a no-op terminator to
+`HitFan` through `UsingTerminator` so it can print all four reports in one run.
