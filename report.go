@@ -42,9 +42,8 @@ func hitFan(err error, opts *ReportOptions, caller caller) {
 	opts.terminater(err)
 }
 
-// HitFan reports the given error and then terminates the program using the
-// report options to control how the error is reported and the mechanism by
-// which the program is terminated.
+// HitFan reports the given error and calls the configured terminator.
+// By default, it exits the program. If the terminator returns, HitFan returns.
 func HitFan(err error, opts ...ReportOption) {
 	o := defaultReportOptions
 	for _, opt := range opts {

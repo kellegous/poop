@@ -87,7 +87,7 @@ func Chain(err error) error {
 	return newChainedError(err, "", callerFunc())
 }
 
-// ChainVal chains the given error with an additional value.
+// ChainVal chains the given error and returns the value unchanged.
 func ChainVal[T any](val T, err error) (T, error) {
 	if err == nil {
 		return val, nil
@@ -143,10 +143,7 @@ func FlingWithf(err error, format string, args ...interface{}) error {
 	return newChainedError(err, fmt.Sprintf(format, args...), callerFunc())
 }
 
-// IterChain is an iterator of all the errors in the chain.
-//
-// TODO(kellegous): Since ChainError is not exported, this should
-// be changed to a method on ChainedError.
+// IterChain yields err and follows errors.Unwrap through the chain.
 func IterChain(err error) iter.Seq[error] {
 	return func(yield func(error) bool) {
 		for {
