@@ -73,7 +73,7 @@ func New(message string) error {
 }
 
 // Newf is identical to New, but allows formatted messages.
-func Newf(format string, args ...interface{}) error {
+func Newf(format string, args ...any) error {
 	return newChainedError(nil, fmt.Sprintf(format, args...), callerFunc())
 }
 
@@ -104,7 +104,7 @@ func ChainWith(err error, message string) error {
 }
 
 // ChainWithf is identical to ChainWith, but allows formatted messages.
-func ChainWithf(err error, format string, args ...interface{}) error {
+func ChainWithf(err error, format string, args ...any) error {
 	if err == nil {
 		return nil
 	}
@@ -136,7 +136,7 @@ func FlingWith(err error, message string) error {
 }
 
 // FlingWithf is identical to FlingWith, but allows formatted messages.
-func FlingWithf(err error, format string, args ...interface{}) error {
+func FlingWithf(err error, format string, args ...any) error {
 	if err == nil {
 		return nil
 	}
