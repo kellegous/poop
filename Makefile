@@ -16,8 +16,8 @@ lint:
 fmt:
 	find "$(CURDIR)" -type f -name '*.go' -exec go -C tools tool goimports -local $(GO_MOD) -w {} +
 
-img/hit-fan-example.png: Makefile etc/generate-readme-image go.mod go.sum tools/go.mod tools/go.sum $(wildcard *.go examples/readme-image/*.go)
-	CHROME="$(CHROME)" ./etc/generate-readme-image "$@"
+img/hit-fan-example.svg: Makefile etc/generate-readme-image go.mod go.sum tools/go.mod tools/go.sum $(wildcard *.go examples/readme-image/*.go)
+	./etc/generate-readme-image "$@"
 
 validate: test lint fmt
 

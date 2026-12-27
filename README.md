@@ -48,7 +48,7 @@ if err != nil {
 }
 ```
 
-![default reporter output](img/hit-fan-example.png)
+![default reporter output](img/hit-fan-example.svg)
 
 Run `go run ./examples/hitfan` to see how the default reporter displays
 four kinds of error chains. The example passes a no-op terminator to

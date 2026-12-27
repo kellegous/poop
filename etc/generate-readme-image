@@ -4,13 +4,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-output=${1:-img/hit-fan-example.png}
-chrome=${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}
-if [[ ! -x "$chrome" ]]; then
-    echo 'Set CHROME to the path of a Chrome executable.' >&2
-    exit 1
-fi
-
+output=${1:-img/hit-fan-example.svg}
 output_dir=$(cd "$(dirname "$output")" && pwd)
 tmp=$(mktemp -d "$output_dir/.hit-fan-example.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
@@ -24,13 +18,4 @@ go -C tools tool freeze --config base --window --language ansi \
     --font.family 'Menlo, Apple Color Emoji, monospace' \
     --output "$tmp/report.svg" < "$tmp/report.ansi"
 
-# Read the outer SVG dimensions and round up to whole pixels for Chrome.
-size=$(awk -F '"' '
-    function ceil(n) { return int(n) + (n > int(n)) }
-    /^<svg / { printf "%d,%d", ceil($2), ceil($4); exit }
-' "$tmp/report.svg")
-
-"$chrome" --headless --user-data-dir="$tmp/chrome" --no-first-run \
-    --hide-scrollbars --force-device-scale-factor=2 --window-size="$size" \
-    --default-background-color=171717ff --screenshot="$tmp/report.png" "file://$tmp/report.svg"
-mv "$tmp/report.png" "$output"
+mv "$tmp/report.svg" "$output"
