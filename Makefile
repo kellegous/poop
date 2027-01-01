@@ -9,9 +9,9 @@ default: validate
 test:
 	go test ./...
 
+# Select the tools module's Go version while keeping lint in the library root.
 lint:
-	# Select the tools module's Go version while keeping lint in the library root.
-	toolchain=$$(go -C tools env GOVERSION) && GOTOOLCHAIN="$$toolchain" go tool -modfile=tools/go.mod golangci-lint run
+	@toolchain=$$(go -C tools env GOVERSION) && GOTOOLCHAIN="$$toolchain" go tool -modfile=tools/go.mod golangci-lint run
 
 fmt:
 	find "$(CURDIR)" -type f -name '*.go' -exec go -C tools tool goimports -local $(GO_MOD) -w {} +
