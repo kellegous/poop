@@ -200,7 +200,7 @@ func compressLinks(links []*link) []*link {
 func (o *DefaultReporterOptions) render(w io.Writer, err error) error {
 	var links []*link
 	for e := range IterChain(err) {
-		if chErr, ok := e.(*ChainedError); ok {
+		if chErr, ok := asChainLink(e); ok {
 			var msg string
 			if cur := chErr.message; cur != "" {
 				msg = cur

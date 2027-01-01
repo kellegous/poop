@@ -46,7 +46,7 @@ func ChainAttr(key string, err error, opts ...ChainValueOption) slog.Attr {
 
 func hasChainedError(err error) bool {
 	for e := range IterChain(err) {
-		if _, ok := e.(*ChainedError); ok {
+		if _, ok := asChainLink(e); ok {
 			return true
 		}
 	}
@@ -81,7 +81,7 @@ type chainValue struct {
 func (e *chainValue) LogValue() slog.Value {
 	links := errorChain{}
 	for err := range IterChain(e.err) {
-		if cerr, ok := err.(*ChainedError); ok {
+		if cerr, ok := asChainLink(err); ok {
 			loc := e.locFmt(cerr.frame())
 			if loc == "" && cerr.message == "" {
 				continue

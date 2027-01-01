@@ -80,14 +80,15 @@ func newSerialCaller() func() caller {
 }
 
 func isSameError(a, b error) bool {
+	//nolint:errorlint // Exact identity is sufficient before comparing the error structure.
 	if a == b {
 		return true
 	} else if a == nil || b == nil {
 		return false
 	}
 
-	ca, aok := a.(*ChainedError)
-	cb, bok := b.(*ChainedError)
+	ca, aok := asChainLink(a)
+	cb, bok := asChainLink(b)
 	if aok != bok {
 		return false
 	} else if aok {
@@ -104,7 +105,7 @@ func describe(err error) string {
 		return "nil"
 	}
 
-	c, ok := err.(*ChainedError)
+	c, ok := asChainLink(err)
 	if !ok {
 		return fmt.Sprintf("error(%s)", err.Error())
 	}
@@ -274,6 +275,7 @@ func TestChainVal(t *testing.T) {
 			if !isSameError(err, expected) {
 				t.Fatalf("expected:\n%s\nbut got\n%s", describe(expected), describe(err))
 			}
+			//nolint:errorlint // ChainVal must retain the original error as its immediate cause.
 			if errors.Unwrap(err) != test.Error {
 				t.Errorf("expected ChainVal to wrap the original error %v", test.Error)
 			}
@@ -371,7 +373,11 @@ func TestChainOptions(t *testing.T) {
 				t.Errorf("expected the direct caller's frame, got %+v", frame)
 			}
 
-			chained = entry.wrap(original, formatted, WithMessage(""), nil).(*ChainedError)
+			err = entry.wrap(original, formatted, WithMessage(""), nil)
+			chained, ok := asChainLink(err)
+			if !ok {
+				t.Fatalf("expected *ChainedError, got %T", err)
+			}
 			if got := chained.Message(); got != "" {
 				t.Errorf("message = %q, want an empty message", got)
 			}

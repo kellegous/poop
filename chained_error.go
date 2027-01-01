@@ -14,9 +14,15 @@ type ChainedError struct {
 	next    error
 }
 
+func asChainLink(err error) (*ChainedError, bool) {
+	//nolint:errorlint // Callers walk the chain themselves and need the type of this exact link.
+	link, ok := err.(*ChainedError)
+	return link, ok
+}
+
 func (e *ChainedError) Error() string {
 	for err := range IterChain(e) {
-		if cerr, ok := err.(*ChainedError); ok {
+		if cerr, ok := asChainLink(err); ok {
 			if m := cerr.message; m != "" {
 				return m
 			}
@@ -168,7 +174,7 @@ func Flatten(err error) error {
 		if buf.Len() > 0 {
 			buf.WriteString(" → ")
 		}
-		if cerr, ok := e.(*ChainedError); ok {
+		if cerr, ok := asChainLink(e); ok {
 			f := cerr.frame()
 			fmt.Fprintf(&buf, "%s(%s:%d)", f.Function, pf(f.File), f.Line)
 			if m := cerr.message; m != "" {
