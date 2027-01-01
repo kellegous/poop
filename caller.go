@@ -1,6 +1,9 @@
 package poop
 
-import "runtime"
+import (
+	"math"
+	"runtime"
+)
 
 type caller interface {
 	frame() Frame
@@ -26,9 +29,12 @@ type Frame struct {
 
 var callerFunc = defaultCallerFunc
 
-func defaultCallerFunc() caller {
+func defaultCallerFunc(skip int) caller {
+	if uint(skip) > math.MaxInt-3 {
+		panic("no caller found")
+	}
 	pcs := make([]uintptr, 1)
-	n := runtime.Callers(3, pcs)
+	n := runtime.Callers(3+skip, pcs)
 	if n == 0 {
 		panic("no caller found")
 	}
@@ -37,7 +43,7 @@ func defaultCallerFunc() caller {
 
 func setCallerFunc(f func() caller) func() {
 	orig := callerFunc
-	callerFunc = f
+	callerFunc = func(int) caller { return f() }
 	return func() {
 		callerFunc = orig
 	}

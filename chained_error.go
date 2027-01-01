@@ -69,78 +69,75 @@ func newChainedError(
 
 // New creates a leaf error with caller information. This is the poop equivalent to `errors.New`.
 func New(message string) error {
-	return newChainedError(nil, message, callerFunc())
+	return newChainedError(nil, message, callerFunc(0))
 }
 
 // Newf is identical to New, but allows formatted messages.
 func Newf(format string, args ...any) error {
-	return newChainedError(nil, fmt.Sprintf(format, args...), callerFunc())
+	return newChainedError(nil, fmt.Sprintf(format, args...), callerFunc(0))
 }
 
-// Chain chains the given error. This is the most common way to chain. It captures the
-// caller information, the location where this error is being returned, but doesn't require
-// any other information.
-func Chain(err error) error {
+// Chain chains err and captures its call site. If err is nil, Chain returns nil.
+// When multiple options set the same property, the last one wins.
+func Chain(err error, opts ...ChainOption) error {
+	return chain(err, opts...)
+}
+
+func chain(err error, opts ...ChainOption) error {
 	if err == nil {
 		return nil
 	}
-	return newChainedError(err, "", callerFunc())
+	// Account for the public entry point between chain and the call site.
+	const entryPointSkip = 1
+	if len(opts) == 0 {
+		return newChainedError(err, "", callerFunc(entryPointSkip))
+	}
+	var config chainOptions
+	for _, opt := range opts {
+		if opt != nil {
+			opt(&config)
+		}
+	}
+	message := config.message
+	if config.formatMessage != nil {
+		message = config.formatMessage()
+	}
+	return newChainedError(err, message, callerFunc(entryPointSkip+config.skip))
 }
 
 // ChainVal chains the given error and returns the value unchanged.
 func ChainVal[T any](val T, err error) (T, error) {
-	if err == nil {
-		return val, nil
-	}
-	return val, newChainedError(err, "", callerFunc())
+	return val, chain(err)
 }
 
 // ChainWith chains the given error with an additional message.
 func ChainWith(err error, message string) error {
-	if err == nil {
-		return nil
-	}
-	return newChainedError(err, message, callerFunc())
+	return chain(err, WithMessage(message))
 }
 
 // ChainWithf is identical to ChainWith, but allows formatted messages.
 func ChainWithf(err error, format string, args ...any) error {
-	if err == nil {
-		return nil
-	}
-	return newChainedError(err, fmt.Sprintf(format, args...), callerFunc())
+	return chain(err, WithMessagef(format, args...))
 }
 
-// Fling chains the given error and captures the caller information.
-func Fling(err error) error {
-	if err == nil {
-		return nil
-	}
-	return newChainedError(err, "", callerFunc())
+// Fling is an alias for Chain.
+func Fling(err error, opts ...ChainOption) error {
+	return chain(err, opts...)
 }
 
-// FlingVal chains the given error and returns the value unchanged.
+// FlingVal is an alias for ChainVal.
 func FlingVal[T any](val T, err error) (T, error) {
-	if err == nil {
-		return val, nil
-	}
-	return val, newChainedError(err, "", callerFunc())
+	return val, chain(err)
 }
 
-// FlingWith chains the given error with an additional message.
+// FlingWith is an alias for ChainWith.
 func FlingWith(err error, message string) error {
-	if err == nil {
-		return nil
-	}
-	return newChainedError(err, message, callerFunc())
+	return chain(err, WithMessage(message))
 }
 
-// FlingWithf is identical to FlingWith, but allows formatted messages.
+// FlingWithf is an alias for ChainWithf.
 func FlingWithf(err error, format string, args ...any) error {
-	if err == nil {
-		return nil
-	}
-	return newChainedError(err, fmt.Sprintf(format, args...), callerFunc())
+	return chain(err, WithMessagef(format, args...))
 }
 
 // IterChain yields err and follows errors.Unwrap through the chain.

@@ -13,7 +13,7 @@ type shtf struct {
 }
 
 func (s *shtf) HitFan(err error) {
-	hitFan(err, &s.opts, callerFunc())
+	hitFan(err, &s.opts, callerFunc(0))
 }
 
 // BeReady creates a new SHTF instance with the given options. This allows
@@ -49,5 +49,5 @@ func HitFan(err error, opts ...ReportOption) {
 	for _, opt := range opts {
 		opt(&o)
 	}
-	hitFan(err, &o, callerFunc())
+	hitFan(err, &o, callerFunc(0))
 }

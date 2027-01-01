@@ -24,13 +24,17 @@ if err != nil {
 }
 ```
 
-Use `ChainWith` to add a literal message or `ChainWithf` to format one.
+Use `WithMessage` to add a literal message or `WithMessagef` to format one.
+`ChainWith` and `ChainWithf` are also available for message-only calls.
 
 ```go
 if err != nil {
-	return poop.ChainWithf(err, "unable to fetch object id=%d", id)
+	return poop.Chain(err, poop.WithMessagef("unable to fetch object id=%d", id))
 }
 ```
+
+Use `WithSkippedFrames(1)` in a wrapper to capture the wrapper’s caller.
+You can combine it with a message option in the same call.
 
 `ChainVal` wraps the error and passes the accompanying value through unchanged.
 For example, in a function returning `(*Object, error)`, you can write

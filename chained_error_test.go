@@ -3,6 +3,9 @@ package poop
 import (
 	"errors"
 	"fmt"
+	"math"
+	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -339,4 +342,158 @@ func TestIs(t *testing.T) {
 			test.Check(t, test.Error)
 		})
 	}
+}
+
+func TestChainOptions(t *testing.T) {
+	original := errors.New("close failed")
+	for _, entry := range []struct {
+		name string
+		wrap func(error, ...ChainOption) error
+	}{
+		{"Chain", Chain},
+		{"Fling", Fling},
+	} {
+		t.Run(entry.name, func(t *testing.T) {
+			formatted := WithMessagef("closing file %d", 3)
+			if err := entry.wrap(nil, formatted, WithSkippedFrames(1)); err != nil {
+				t.Fatalf("expected nil, got %v", err)
+			}
+			_, file, line, _ := runtime.Caller(0)
+			err := entry.wrap(original, WithMessage("closing"), formatted, WithSkippedFrames(0))
+			var chained *ChainedError
+			if !errors.Is(err, original) || !errors.As(err, &chained) {
+				t.Fatalf("expected a chained error wrapping the original, got %v", err)
+			}
+			if got := chained.Message(); got != "closing file 3" {
+				t.Errorf("message = %q, want %q", got, "closing file 3")
+			}
+			if frame := chained.Frame(); frame.File != file || frame.Line != line+1 {
+				t.Errorf("expected the direct caller's frame, got %+v", frame)
+			}
+
+			chained = entry.wrap(original, formatted, WithMessage(""), nil).(*ChainedError)
+			if got := chained.Message(); got != "" {
+				t.Errorf("message = %q, want an empty message", got)
+			}
+		})
+	}
+}
+
+func TestWithSkippedFramesRejectsNegativeSkip(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("expected WithSkippedFrames to panic")
+		}
+	}()
+	WithSkippedFrames(-1)
+}
+
+func TestChainWithSkippedFramesBeyondStack(t *testing.T) {
+	original := errors.New("close failed")
+	for _, skip := range []int{1 << 20, math.MaxInt} {
+		t.Run(fmt.Sprint(skip), func(t *testing.T) {
+			option := WithSkippedFrames(skip)
+			if err := Chain(nil, option); err != nil {
+				t.Fatalf("Chain(nil, option) = %v, want nil", err)
+			}
+
+			defer func() {
+				if got := recover(); got != "no caller found" {
+					t.Errorf("panic = %v, want %q", got, "no caller found")
+				}
+			}()
+			_ = Chain(original, option)
+		})
+	}
+}
+
+func TestChainEntryPointFrames(t *testing.T) {
+	original := errors.New("close failed")
+
+	_, file, line, _ := runtime.Caller(0)
+	err := Chain(original)
+	checkChainFrame(t, "Chain", err, file, line+1)
+
+	_, file, line, _ = runtime.Caller(0)
+	err = Fling(original)
+	checkChainFrame(t, "Fling", err, file, line+1)
+
+	_, file, line, _ = runtime.Caller(0)
+	_, err = ChainVal(42, original)
+	checkChainFrame(t, "ChainVal", err, file, line+1)
+
+	_, file, line, _ = runtime.Caller(0)
+	_, err = FlingVal(42, original)
+	checkChainFrame(t, "FlingVal", err, file, line+1)
+
+	_, file, line, _ = runtime.Caller(0)
+	err = ChainWith(original, "closing file")
+	checkChainFrame(t, "ChainWith", err, file, line+1)
+
+	_, file, line, _ = runtime.Caller(0)
+	err = FlingWith(original, "closing file")
+	checkChainFrame(t, "FlingWith", err, file, line+1)
+
+	_, file, line, _ = runtime.Caller(0)
+	err = ChainWithf(original, "closing file %d", 3)
+	checkChainFrame(t, "ChainWithf", err, file, line+1)
+
+	_, file, line, _ = runtime.Caller(0)
+	err = FlingWithf(original, "closing file %d", 3)
+	checkChainFrame(t, "FlingWithf", err, file, line+1)
+}
+
+func TestChainWithSkippedFramesFromWrapper(t *testing.T) {
+	original := errors.New("close failed")
+	_, file, line, _ := runtime.Caller(0)
+	err := chainFromWrapper(original)
+	checkChainFrame(t, "chainFromWrapper", err, file, line+1)
+}
+
+func chainFromWrapper(err error) error {
+	return Chain(err, WithSkippedFrames(1))
+}
+
+func checkChainFrame(t *testing.T, name string, err error, file string, line int) {
+	t.Helper()
+	var chained *ChainedError
+	if !errors.As(err, &chained) {
+		t.Fatalf("%s returned %T, want *ChainedError", name, err)
+	}
+	if frame := chained.Frame(); frame.File != file || frame.Line != line {
+		t.Errorf("%s captured %s:%d, want %s:%d", name, frame.File, frame.Line, file, line)
+	}
+}
+
+func TestChainWithSkippedFramesFromDefer(t *testing.T) {
+	original := errors.New("close failed")
+	for _, entry := range []struct {
+		name string
+		wrap func(error, ...ChainOption) error
+	}{
+		{"Chain", Chain},
+		{"Fling", Fling},
+	} {
+		t.Run(entry.name, func(t *testing.T) {
+			err := chainFromDeferredCleanup(original, entry.wrap)
+			if !errors.Is(err, original) {
+				t.Fatalf("expected the original error, got %v", err)
+			}
+			var chained *ChainedError
+			if !errors.As(err, &chained) {
+				t.Fatalf("expected *ChainedError, got %T", err)
+			}
+			frame := chained.Frame()
+			if !strings.HasSuffix(frame.Function, ".chainFromDeferredCleanup") || frame.Line == 0 {
+				t.Fatalf("expected the deferring function's frame, got %+v", frame)
+			}
+		})
+	}
+}
+
+func chainFromDeferredCleanup(original error, wrap func(error, ...ChainOption) error) (err error) {
+	defer func() {
+		err = wrap(original, WithSkippedFrames(0), WithSkippedFrames(1))
+	}()
+	return nil
 }
